@@ -1,138 +1,160 @@
-# Deploy Purple Patch Farms to Render + Supabase
-
-Repo: [github.com/Zubair121Md/B2B](https://github.com/Zubair121Md/B2B)
+# Deploy: Vercel (frontends) + Render (API) + Supabase (database)
+# Repo: https://github.com/Zubair121Md/B2B
+# NEVER commit real secrets — set them in Render / Vercel dashboards only.
 
 ---
 
-## 1. Supabase setup (do this first)
+## Architecture (free tier launch → ~300 users)
 
-### Create project
+| Layer | Platform | Free tier fit (~150 active + 150 burst = 300) |
+|-------|----------|-----------------------------------------------|
+| Customer + Admin PWA | **Vercel** Hobby | Fine for 300 users; global CDN |
+| Backend API | **Render** Free | OK for launch; cold starts after 15 min idle — upgrade to Starter ($7) when daily active users grow |
+| Database | **Supabase** | Free tier supports this scale; upgrade to Pro before heavy report traffic |
+| Redis (optional) | **Upstash** Free | 10k commands/day — enough for rate limits + report cache at launch |
 
-1. [supabase.com](https://supabase.com) → **New project**
-2. Name: `purple-patch-farms-prod`
-3. Region: **South Asia (Mumbai)** `ap-south-1`
-4. Save the database password in a password manager
+**Scale path:** Render Starter → Supabase Pro → Upstash pay-as-you-go → Vercel Pro (only if bandwidth limits hit).
 
-### Values to copy into Render (API service env vars)
+---
 
-| Render env var | Where in Supabase |
-|----------------|-------------------|
-| `DATABASE_URL` | **Project Settings → Database → Connection string → URI** → choose **Transaction pooler**, port **6543**, mode **Session** or **Transaction**. Append `?pgbouncer=true` if using transaction mode. |
-| `DIRECT_URL` | Same page → **Direct connection**, port **5432** (used by Prisma migrations only) |
-| `SUPABASE_URL` | **Project Settings → API → Project URL** e.g. `https://pogqdqakvsgevzyqexkh.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Project Settings → API → service_role** (secret — backend only, never in frontend) |
+## 1. Supabase (your project)
 
-Example connection strings:
+Project ref: `xwottiuypnhkywrswsql`  
+Project URL: `https://xwottiuypnhkywrswsql.supabase.co`
 
-```bash
-# Pooled — runtime (DATABASE_URL)
-postgresql://postgres.PROJECT_REF:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+### Render API env vars (paste in dashboard — not in git)
 
-# Direct — migrations (DIRECT_URL)
-postgresql://postgres.PROJECT_REF:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres
-```
+| Variable | Value |
+|----------|--------|
+| `SUPABASE_URL` | `https://xwottiuypnhkywrswsql.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → **service_role** |
+| `DATABASE_URL` | Settings → Database → **Session pooler** URI (port 5432) |
+| `DIRECT_URL` | Settings → Database → **Direct connection** URI (port 5432, host `db.xwottiuypnhkywrswsql.supabase.co`) |
 
-Replace `PROJECT_REF` with your project ref (e.g. `pogqdqakvsgevzyqexkh`).
+Use **Session pooler** for `DATABASE_URL` at runtime. Use **Direct** for `DIRECT_URL` (Prisma migrations only).
 
-### After first API deploy — seed database
+Password with `@` must be URL-encoded as `%40` in connection strings.
 
-From your machine (with `DIRECT_URL` set):
+`SUPABASE_ANON_KEY` is **not** needed by this stack today (API uses Prisma + Postgres). Keep it for future Realtime/Storage client features only — never put service_role or anon keys in frontend env unless using Supabase client directly.
+
+### First-time DB setup (from your laptop)
 
 ```bash
 cd ppf-backend-api
-export DIRECT_URL="postgresql://..."
-export DATABASE_URL="$DIRECT_URL"
+# Copy .env.example → .env and fill values locally (gitignored)
 npx prisma migrate deploy
 npx prisma db seed
 ```
 
-Default users after seed:
-
-| Role | Email | Password |
-|------|-------|----------|
-| Super Admin | admin@purplepatchfarms.com | Admin@123 |
-| Test Buyer | buyer@test.com | Buyer@123 |
-| Driver | driver@ppf.com | Driver@123 |
-
-### Supabase optional (not wired in code yet — do before Sprint 3 completion)
-
-- **Realtime**: Database → Replication → enable `orders`, `shipments`
-- **Storage**: Create bucket `delivery-proofs` (private) for driver proof photos
-- **RLS**: Enable on all tables; API uses direct Postgres via Prisma (not anon key)
-
 ---
 
-## 2. Upstash Redis (recommended for production)
+## 2. Render — backend only
 
-1. [upstash.com](https://upstash.com) → Create database → region **ap-south-1**
-2. Copy **Redis URL** (`rediss://...`) into Render env var `REDIS_URL`
-
-Without Redis the API still runs; rate limits and report cache degrade gracefully.
-
----
-
-## 3. Razorpay
-
-| Render env var | Source |
-|----------------|--------|
-| `RAZORPAY_KEY_ID` | Razorpay Dashboard → API Keys (test: `rzp_test_...`) |
-| `RAZORPAY_KEY_SECRET` | Same page (secret) |
-| `RAZORPAY_WEBHOOK_SECRET` | Dashboard → Webhooks → Add webhook |
-
-**Webhook URL** (after API is live):
+1. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint**
+2. Connect `Zubair121Md/B2B` → uses root `render.yaml` (API only, **free** plan)
+3. When prompted, enter secrets:
 
 ```
-https://ppf-backend-api.onrender.com/webhooks/razorpay
+DATABASE_URL
+DIRECT_URL
+SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
+REDIS_URL          (optional — Upstash)
+RAZORPAY_KEY_ID
+RAZORPAY_KEY_SECRET
+RAZORPAY_WEBHOOK_SECRET
+FRONTEND_CUSTOMER_URL   ← set AFTER Vercel deploy (step 3)
+FRONTEND_ADMIN_URL      ← set AFTER Vercel deploy (step 3)
 ```
 
-Events: `payment.captured`, `payment.failed`, `payment_link.paid`
+4. After deploy, note API URL: `https://ppf-backend-api.onrender.com` (or your service name)
+
+**Razorpay webhook:** `https://ppf-backend-api.onrender.com/webhooks/razorpay`
 
 ---
 
-## 4. Render deploy
+## 3. Vercel — both frontends
 
-### Option A — Blueprint (recommended)
+Create **two** projects from the same GitHub repo:
 
-1. Push this repo to GitHub
-2. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint**
-3. Connect `Zubair121Md/B2B` — Render reads `render.yaml`
-4. When prompted, fill **sync: false** secrets:
-   - `DATABASE_URL`, `DIRECT_URL`
-   - `REDIS_URL`
-   - `RAZORPAY_*`
-   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-5. Deploy all 3 web services + cron
+### Project A — Customer PWA
 
-### Option B — Manual
+| Setting | Value |
+|---------|--------|
+| Root Directory | `ppf-customer-pwa` |
+| Framework | Next.js (auto) |
+| Build | `npm run build` |
 
-Create 3 **Web Services** from the same repo:
+**Environment variable:**
 
-| Service | Root directory | Build | Start |
-|---------|----------------|-------|-------|
-| ppf-backend-api | `ppf-backend-api` | Docker | (Dockerfile entrypoint) |
-| ppf-admin-pwa | `ppf-admin-pwa` | `npm ci && npm run build` | `npm start` |
-| ppf-customer-pwa | `ppf-customer-pwa` | `npm ci && npm run build` | `npm start` |
+```
+NEXT_PUBLIC_API_URL=https://ppf-backend-api.onrender.com
+```
 
-Set `NEXT_PUBLIC_API_URL` on both PWAs to your API `RENDER_EXTERNAL_URL` (e.g. `https://ppf-backend-api.onrender.com`).
+(No trailing slash. Rebuild after changing.)
 
-Set on API:
+### Project B — Admin PWA
 
-- `FRONTEND_CUSTOMER_URL` = customer PWA URL
-- `FRONTEND_ADMIN_URL` = admin PWA URL
+| Setting | Value |
+|---------|--------|
+| Root Directory | `ppf-admin-pwa` |
+| Framework | Next.js (auto) |
 
-### Verify
+**Environment variable:**
+
+```
+NEXT_PUBLIC_API_URL=https://ppf-backend-api.onrender.com
+```
+
+### After Vercel deploy — update Render CORS
+
+In Render → `ppf-backend-api` → Environment:
+
+```
+FRONTEND_CUSTOMER_URL=https://your-customer-app.vercel.app
+FRONTEND_ADMIN_URL=https://your-admin-app.vercel.app
+```
+
+Redeploy API so CORS + auth cookies match your Vercel URLs.
+
+---
+
+## 4. Local development
 
 ```bash
-curl https://ppf-backend-api.onrender.com/health
-# → {"status":"ok"}
+# Backend
+cd ppf-backend-api && cp .env.example .env   # fill from Supabase dashboard
+npm run dev
+
+# Customer PWA (port 3002)
+cd ppf-customer-pwa && cp .env.example .env.local
+npm run dev
+
+# Admin PWA (port 3001)
+cd ppf-admin-pwa && cp .env.example .env.local
+npm run dev
 ```
 
 ---
 
 ## 5. Post-deploy checklist
 
-- [ ] Run `prisma db seed` once
-- [ ] Log in to admin PWA with seed credentials
-- [ ] Change default passwords
-- [ ] Configure Razorpay webhook URL
-- [ ] Rotate any secrets that were ever shared in chat
+- [ ] `prisma migrate deploy` + `prisma db seed` on Supabase
+- [ ] Render `/health` returns 200
+- [ ] Vercel customer + admin sites load
+- [ ] Render `FRONTEND_*_URL` matches exact Vercel URLs
+- [ ] Login works on both PWAs (cross-origin cookies use `SameSite=None`)
+- [ ] Razorpay webhook configured
+- [ ] **Rotate DB password + Supabase service_role** if secrets were ever pasted in chat
+
+---
+
+## Security reminder
+
+Secrets live only in:
+
+- Render dashboard (API)
+- Vercel dashboard (`NEXT_PUBLIC_API_URL` only — public by design)
+- Local `.env` / `.env.local` (gitignored)
+
+Never commit passwords, `service_role`, or `JWT_*` to GitHub.

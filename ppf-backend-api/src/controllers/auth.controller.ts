@@ -17,10 +17,11 @@ const loginSchema = z.object({
 
 function refreshCookieOptions() {
   const isProd = process.env.NODE_ENV === "production";
+  // Vercel frontends + Render API are cross-site — cookies need SameSite=None in prod.
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax" as const,
+    sameSite: (isProd ? "none" : "lax") as "none" | "lax",
     path: "/auth",
     maxAge: 90 * 24 * 60 * 60 * 1000,
   };
