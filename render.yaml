@@ -1,0 +1,119 @@
+# Purple Patch Farms — Render Blueprint
+# Connect repo: https://github.com/Zubair121Md/B2B
+# Dashboard → New → Blueprint → paste this file or connect GitHub repo with render.yaml at root.
+
+services:
+  # ── Backend API (Docker) ──────────────────────────────────────────
+  - type: web
+    name: ppf-backend-api
+    runtime: docker
+    dockerfilePath: ./ppf-backend-api/Dockerfile
+    dockerContext: ./ppf-backend-api
+    region: singapore
+    plan: starter
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: REDIS_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: FRONTEND_CUSTOMER_URL
+        value: https://ppf-customer-pwa.onrender.com
+      - key: FRONTEND_ADMIN_URL
+        value: https://ppf-admin-pwa.onrender.com
+
+  # ── Admin PWA (Next.js) ─────────────────────────────────────────────
+  - type: web
+    name: ppf-admin-pwa
+    runtime: node
+    rootDir: ppf-admin-pwa
+    region: singapore
+    plan: starter
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  # ── Customer PWA (Next.js) ──────────────────────────────────────────
+  - type: web
+    name: ppf-customer-pwa
+    runtime: node
+    rootDir: ppf-customer-pwa
+    region: singapore
+    plan: starter
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  # ── Supabase keepalive (free tier pause prevention) ─────────────────
+  - type: cron
+    name: ppf-supabase-keepalive
+    runtime: docker
+    dockerfilePath: ./ppf-backend-api/Dockerfile
+    dockerContext: ./ppf-backend-api
+    region: singapore
+    schedule: "0 0 */6 * *"
+    dockerCommand: node dist/scripts/keepalive.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: DATABASE_URL
+      - key: DIRECT_URL
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: DIRECT_URL
+      - key: JWT_ACCESS_SECRET
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: JWT_ACCESS_SECRET
+      - key: JWT_REFRESH_SECRET
+        fromService:
+          name: ppf-backend-api
+          type: web
+          envVarKey: JWT_REFRESH_SECRET
+      - key: FRONTEND_CUSTOMER_URL
+        value: https://ppf-customer-pwa.onrender.com
+      - key: FRONTEND_ADMIN_URL
+        value: https://ppf-admin-pwa.onrender.com

@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Build outputs
+dist/
+.next/
+out/
+build/
+coverage/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Prisma
+ppf-backend-api/prisma/*.db
+
+# Test / cache
+.nyc_output
+.turbo
+.vercel

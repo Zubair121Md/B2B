@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+:root {
+  --admin-bg: #faf8fc;
+  --admin-surface: #ffffff;
+  --admin-sidebar: #3b0764;
+  --admin-sidebar-hover: #581c87;
+  --admin-primary: #9333ea;
+  --admin-primary-light: #f3e8ff;
+  --admin-text: #1f1528;
+  --admin-muted: #7c6b8a;
+  --admin-border: #ebe4f2;
+  --admin-danger: #e11d48;
+  --admin-radius: 14px;
+  --admin-shadow: 0 4px 20px rgba(147, 51, 234, 0.08);
+}
+
+@theme inline {
+  --color-admin-bg: var(--admin-bg);
+  --color-admin-surface: var(--admin-surface);
+  --color-admin-sidebar: var(--admin-sidebar);
+  --color-admin-sidebar-hover: var(--admin-sidebar-hover);
+  --color-admin-primary: var(--admin-primary);
+  --color-admin-primary-light: var(--admin-primary-light);
+  --color-admin-text: var(--admin-text);
+  --color-admin-muted: var(--admin-muted);
+  --color-admin-border: var(--admin-border);
+  --color-admin-danger: var(--admin-danger);
+  --font-sans: var(--font-jakarta);
+}
+
+body {
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  min-height: 100dvh;
+}
+
+.admin-card {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  box-shadow: var(--admin-shadow);
+}
+
+.admin-input {
+  width: 100%;
+  border: 1.5px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface);
+  padding: 10px 14px;
+  font-size: 14px;
+  outline: none;
+}
+
+.admin-input:focus {
+  border-color: var(--admin-primary);
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.12);
+}
+
+.admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.admin-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--admin-muted);
+  border-bottom: 1px solid var(--admin-border);
+  background: #faf5ff;
+}
+
+.admin-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--admin-border);
+}

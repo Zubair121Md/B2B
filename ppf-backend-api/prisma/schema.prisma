@@ -1,0 +1,292 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SELLER
+  B2B_BUYER
+  DRIVER
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PACKED
+  DISPATCHED
+  DELIVERED
+  PAID
+  FAILED
+  REFUNDED
+  CANCELLED
+  INVOICED
+}
+
+enum ShipmentStatus {
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  FAILED_DELIVERY
+}
+
+enum PaymentMethod {
+  RAZORPAY_CHECKOUT
+  PAYMENT_LINK
+  CASH_ON_DELIVERY
+  BANK_TRANSFER
+}
+
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String   @unique
+  passwordHash  String
+  role          UserRole @default(B2B_BUYER)
+  companyName   String
+  phone         String?
+  gstNumber     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz
+  updatedAt     DateTime @updatedAt @db.Timestamptz
+  refreshTokens RefreshToken[]
+  sellerProfile Seller?
+  driverProfile Driver?
+  orders        Order[]          @relation("BuyerOrders")
+  auditLogs     AuditLog[]
+  managedMarkets Market[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz
+  revokedAt DateTime? @db.Timestamptz
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model Seller {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @unique @db.Uuid
+  businessName String
+  gstNumber    String?
+  bankDetails  Json?
+  isVerified   Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz
+  updatedAt    DateTime @updatedAt @db.Timestamptz
+  user         User     @relation(fields: [userId], references: [id])
+  products     Product[]
+  orders       Order[]
+
+  @@index([isVerified])
+  @@index([isActive])
+}
+
+model Product {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sellerId     String   @db.Uuid
+  name         String
+  description  String?
+  priceInPaise Int
+  unit         String
+  sku          String   @unique
+  stock        Int      @default(0)
+  isActive     Boolean  @default(true)
+  imageUrl     String?
+  createdAt    DateTime @default(now()) @db.Timestamptz
+  updatedAt    DateTime @updatedAt @db.Timestamptz
+  seller       Seller   @relation(fields: [sellerId], references: [id])
+  orderItems   OrderItem[]
+
+  @@index([sellerId])
+  @@index([isActive])
+  @@index([sku])
+  @@index([priceInPaise])
+}
+
+model Market {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  address      String
+  city         String
+  lat          Float?
+  lng          Float?
+  managerId    String?       @db.Uuid
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @db.Timestamptz
+  manager      User?         @relation(fields: [managerId], references: [id])
+  routeMarkets RouteMarket[]
+  orders       Order[]
+
+  @@index([isActive])
+  @@index([city])
+}
+
+model Route {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @db.Timestamptz
+  routeMarkets RouteMarket[]
+  drivers      Driver[]
+  shipments    Shipment[]
+}
+
+model RouteMarket {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId  String @db.Uuid
+  marketId String @db.Uuid
+  sequence Int
+  route    Route  @relation(fields: [routeId], references: [id])
+  market   Market @relation(fields: [marketId], references: [id])
+
+  @@unique([routeId, marketId])
+  @@unique([routeId, sequence])
+  @@index([routeId])
+}
+
+model Driver {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @unique @db.Uuid
+  licenseNumber  String?
+  vehicleNumber  String?
+  currentRouteId String?   @db.Uuid
+  isAvailable    Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @db.Timestamptz
+  user           User      @relation(fields: [userId], references: [id])
+  currentRoute   Route?    @relation(fields: [currentRouteId], references: [id])
+  shipments      Shipment[]
+
+  @@index([isAvailable])
+  @@index([currentRouteId])
+}
+
+model Order {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buyerId          String        @db.Uuid
+  sellerId         String?       @db.Uuid
+  status           OrderStatus   @default(PENDING)
+  totalInPaise     Int
+  razorpayOrderId  String?       @unique
+  paymentLinkId    String?       @unique
+  paymentMethod    PaymentMethod?
+  idempotencyKey   String        @unique
+  deliveryMarketId String?       @db.Uuid
+  notes            String?
+  createdAt        DateTime      @default(now()) @db.Timestamptz
+  updatedAt        DateTime      @updatedAt @db.Timestamptz
+  buyer            User          @relation("BuyerOrders", fields: [buyerId], references: [id])
+  seller           Seller?       @relation(fields: [sellerId], references: [id])
+  deliveryMarket   Market?       @relation(fields: [deliveryMarketId], references: [id])
+  items            OrderItem[]
+  shipment         Shipment?
+  invoice          Invoice?
+  paymentEvents    PaymentEvent[]
+
+  @@index([buyerId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([sellerId])
+  @@index([deliveryMarketId])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id                    String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId               String  @db.Uuid
+  productId             String  @db.Uuid
+  quantity              Int
+  priceInPaiseAtPurchase Int
+  unitAtPurchase        String
+  order                 Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product               Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Shipment {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId       String         @unique @db.Uuid
+  driverId      String?        @db.Uuid
+  routeId       String?        @db.Uuid
+  status        ShipmentStatus @default(ASSIGNED)
+  assignedAt    DateTime?      @db.Timestamptz
+  pickedUpAt    DateTime?      @db.Timestamptz
+  deliveredAt   DateTime?      @db.Timestamptz
+  proofImageUrl String?
+  notes         String?
+  createdAt     DateTime       @default(now()) @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @db.Timestamptz
+  order         Order          @relation(fields: [orderId], references: [id])
+  driver        Driver?        @relation(fields: [driverId], references: [id])
+  route         Route?         @relation(fields: [routeId], references: [id])
+
+  @@index([driverId])
+  @@index([status])
+  @@index([routeId])
+}
+
+model Invoice {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId       String    @unique @db.Uuid
+  invoiceNumber String    @unique
+  pdfUrl        String?
+  issuedAt      DateTime  @default(now()) @db.Timestamptz
+  dueAt         DateTime? @db.Timestamptz
+  paidAt        DateTime? @db.Timestamptz
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+  order         Order     @relation(fields: [orderId], references: [id])
+
+  @@index([invoiceNumber])
+}
+
+model PaymentEvent {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId           String   @db.Uuid
+  razorpayPaymentId String?
+  razorpayEventId   String   @unique
+  eventType         String
+  rawPayload        Json
+  processedAt       DateTime @default(now()) @db.Timestamptz
+  order             Order    @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([razorpayPaymentId])
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([action])
+}

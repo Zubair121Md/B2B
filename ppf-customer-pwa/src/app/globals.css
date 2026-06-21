@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+:root {
+  --ppf-bg: #faf8fc;
+  --ppf-surface: #ffffff;
+  --ppf-primary: #9333ea;
+  --ppf-primary-dark: #7e22ce;
+  --ppf-primary-light: #f3e8ff;
+  --ppf-accent: #e879f9;
+  --ppf-accent-soft: #fdf4ff;
+  --ppf-text: #1f1528;
+  --ppf-muted: #7c6b8a;
+  --ppf-border: #ebe4f2;
+  --ppf-danger: #e11d48;
+  --ppf-radius-sm: 8px;
+  --ppf-radius-md: 14px;
+  --ppf-radius-lg: 18px;
+  --ppf-radius-xl: 28px;
+  --ppf-radius-full: 9999px;
+  --ppf-shadow: 0 8px 32px rgba(126, 34, 206, 0.08);
+  --ppf-shadow-sm: 0 2px 12px rgba(126, 34, 206, 0.06);
+  --ppf-bottom-nav: 80px;
+  --ppf-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ppf-safe-top: env(safe-area-inset-top, 0px);
+}
+
+@theme inline {
+  --color-ppf-bg: var(--ppf-bg);
+  --color-ppf-surface: var(--ppf-surface);
+  --color-ppf-primary: var(--ppf-primary);
+  --color-ppf-primary-dark: var(--ppf-primary-dark);
+  --color-ppf-primary-light: var(--ppf-primary-light);
+  --color-ppf-accent: var(--ppf-accent);
+  --color-ppf-accent-soft: var(--ppf-accent-soft);
+  --color-ppf-text: var(--ppf-text);
+  --color-ppf-muted: var(--ppf-muted);
+  --color-ppf-border: var(--ppf-border);
+  --color-ppf-danger: var(--ppf-danger);
+  --font-sans: var(--font-jakarta);
+}
+
+* { box-sizing: border-box; }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--ppf-bg);
+  color: var(--ppf-text);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  min-height: 100dvh;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.ppf-page {
+  padding-bottom: calc(var(--ppf-bottom-nav) + var(--ppf-safe-bottom) + 20px);
+}
+
+@media (min-width: 1024px) {
+  .ppf-page { padding-bottom: 32px; }
+}
+
+.ppf-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+@media (min-width: 768px) {
+  .ppf-container { padding-inline: 28px; }
+}
+
+.ppf-card {
+  background: var(--ppf-surface);
+  border-radius: var(--ppf-radius-lg);
+  box-shadow: var(--ppf-shadow-sm);
+}
+
+.ppf-input {
+  width: 100%;
+  border: 1.5px solid var(--ppf-border);
+  border-radius: var(--ppf-radius-md);
+  background: var(--ppf-surface);
+  padding-block: 14px;
+  padding-inline: 16px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ppf-text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ppf-input--with-icon {
+  padding-left: 52px;
+}
+
+.ppf-input--with-trailing {
+  padding-right: 72px;
+}
+
+.ppf-input:focus {
+  border-color: var(--ppf-primary);
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.15);
+}
+
+.ppf-input::placeholder { color: var(--ppf-muted); }
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+@keyframes ppf-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.ppf-skeleton {
+  animation: ppf-pulse 1.5s ease-in-out infinite;
+  background: var(--ppf-border);
+  border-radius: var(--ppf-radius-md);
+}
+
+.auth-hero {
+  background: linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%),
+    url("/login-hero.png") center/cover no-repeat;
+  min-height: 42vh;
+}
+
+@media (min-width: 1024px) {
+  .auth-hero { min-height: 100vh; }
+}
