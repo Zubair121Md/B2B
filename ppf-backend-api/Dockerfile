@@ -12,8 +12,8 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src/
 
-RUN npm run build
 RUN npx prisma generate
+RUN npm run build
 
 FROM node:20-alpine AS runtime
 
@@ -30,6 +30,7 @@ RUN npm ci --omit=dev && npm install prisma@7.8.0 --no-save && npm cache clean -
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 
 USER ppf
 
